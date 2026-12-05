@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فحص الجهاز - الملف الرئيسي</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background-color: #f4f6f9;
+      display: flex;
+      justify-content: center;
+    }
+    #app {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      background-color: #ffffff;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.05);
+    }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+
+  <script type="module">
+    import { HomeScreen } from "./home.js";
+    import { OsSelectScreen } from "./os-select.js";
+    import { SelectTestsScreen } from "./select-tests.js";
+    import { ScreenTest } from "./screen-test.js";
+    import { TouchTest } from "./touch-test.js";
+    import { EvaluationScreen } from "./evaluation.js";
+    import { SoundTest } from "./sound-test.js";
+    import { CameraTest } from "./camera-test.js";
+    import { SensorsTest } from "./sensors-test.js";
+    import { BatteryTest } from "./battery-test.js";
+    import { ManualCheckScreen } from "./manual-check.js";
+    import { DeviceInfoScreen } from "./device-info.js";
+    import { NotesScreen } from "./notes.js";
+    import { ReportScreen } from "./report.js";
+
+    const app = document.getElementById("app");
+
+    const TEST_LABELS = {
+      screen: "الشاشة والألوان",
+      touch: "اللمس",
+      sound: "الصوت والميكروفون",
+      "front-camera": "الكاميرا الأمامية",
+      "back-camera": "الكاميرا الخلفية",
+      sensors: "المستشعر والميل",
+      battery: "البطارية"
+    };
+
+    let selectedOS = "";
+    let selectedTests = [];
+    let currentTestIndex = 0;
+    let evaluations = {};
+    let manualChecked = [];
+    let deviceInfo = {};
+    let userNotes = "";
+
+    function showHome() {
+      const home = new HomeScreen({
+        onStart: () => showOsSelect()
+      });
+      app.replaceChildren(home.render());
+    }
+
+    function showOsSelect() {
+      const osScreen = new OsSelectScreen({
+        initialOS: selectedOS,
+        onBack: () => showHome(),
+        onNext: (os) => {
+          selectedOS = os;
+          showSelectTests();
+        }
+      });
+      app.replaceChildren(osScreen.render());
+    }
+
+    function showSelectTests() {
+      const selectScreen = new SelectTestsScreen({
+        initialSelected: selectedTests,
+        onConfirm: (chosen) => {
+          selectedTests = chosen;
+          currentTestIndex = 0;
+          runCurrentTest();
+        }
+      });
+      app.replaceChildren(selectScreen.render());
+    }
+
+    function runCurrentTest() {
+      const testId = selectedTests[currentTestIndex];
+
+      if (!testId) {
+        showManualCheck();
+        return;
+      }
+
+      if (testId === "screen") {
+        const screenTest = new ScreenTest({
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(screenTest.render());
+        return;
+      }
+
+      if (testId === "touch") {
+        const touchTest = new TouchTest({
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(touchTest.render());
+        return;
+      }
+
+      if (testId === "sound") {
+        const soundTest = new SoundTest({
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(soundTest.render());
+        return;
+      }
+
+      if (testId === "front-camera") {
+        const frontCam = new CameraTest({
+          facingMode: "user",
+          testId,
+          title: "اختبار الكاميرا الأمامية",
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(frontCam.render());
+        return;
+      }
+
+      if (testId === "back-camera") {
+        const backCam = new CameraTest({
+          facingMode: "environment",
+          testId,
+          title: "اختبار الكاميرا الخلفية",
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(backCam.render());
+        return;
+      }
+
+      if (testId === "sensors") {
+        const sensorsTest = new SensorsTest({
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(sensorsTest.render());
+        return;
+      }
+
+      if (testId === "battery") {
+        const batteryTest = new BatteryTest({
+          os: selectedOS,
+          onBack: () => showSelectTests(),
+          onComplete: () => showEvaluation(testId)
+        });
+        app.replaceChildren(batteryTest.render());
+        return;
+      }
+
+      alert(`الاختبار (${TEST_LABELS[testId] || testId}) غير معروف. هينقلك للي بعده.`);
+      currentTestIndex++;
+      runCurrentTest();
+    }
+
+    function showEvaluation(testId) {
+      const evalScreen = new EvaluationScreen({
+        testId,
+        testTitle: TEST_LABELS[testId] || testId,
+        initialRating: evaluations[testId] || null,
+        isLastTest: currentTestIndex === selectedTests.length - 1,
+        onBack: () => runCurrentTest(),
+        onNext: (rating) => {
+          evaluations[testId] = rating;
+          console.log("تم حفظ التقييم:", testId, rating, "| الكل:", evaluations);
+          currentTestIndex++;
+          runCurrentTest();
+        }
+      });
+      app.replaceChildren(evalScreen.render());
+    }
+
+    function showManualCheck() {
+      const manualScreen = new ManualCheckScreen({
+        initialChecked: manualChecked,
+        onBack: () => showSelectTests(),
+        onNext: (checkedList) => {
+          manualChecked = checkedList;
+          showDeviceInfo();
+        }
+      });
+      app.replaceChildren(manualScreen.render());
+    }
+
+    function showDeviceInfo() {
+      const infoScreen = new DeviceInfoScreen({
+        os: selectedOS,
+        initialInfo: deviceInfo,
+        onBack: (data) => {
+          deviceInfo = data;
+          showManualCheck();
+        },
+        onNext: (data) => {
+          deviceInfo = data;
+          showNotes();
+        }
+      });
+      app.replaceChildren(infoScreen.render());
+    }
+
+    function showNotes() {
+      const notesScreen = new NotesScreen({
+        initialNotes: userNotes,
+        onBack: (text) => {
+          userNotes = text;
+          showDeviceInfo();
+        },
+        onNext: (text) => {
+          userNotes = text;
+          showReport();
+        }
+      });
+      app.replaceChildren(notesScreen.render());
+    }
+
+    function showReport() {
+      const reportScreen = new ReportScreen({
+        os: selectedOS,
+        selectedTests,
+        evaluations,
+        testLabels: TEST_LABELS,
+        manualChecked,
+        deviceInfo,
+        notes: userNotes,
+        onBackToTests: () => showSelectTests(),
+        onRestart: () => {
+          selectedOS = "";
+          selectedTests = [];
+          currentTestIndex = 0;
+          evaluations = {};
+          manualChecked = [];
+          deviceInfo = {};
+          userNotes = "";
+          showHome();
+        }
+      });
+      app.replaceChildren(reportScreen.render());
+    }
+
+    showHome();
+  </script>
+</body>
+</html>
